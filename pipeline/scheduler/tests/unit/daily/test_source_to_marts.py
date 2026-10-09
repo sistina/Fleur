@@ -78,7 +78,7 @@ def test_daily_config_requires_target_date_and_defaults_to_all_scope() -> None:
     }
 
 
-def test_daily_plan_maps_target_date_to_single_day_and_uses_append_latest() -> None:
+def test_daily_plan_maps_target_date_to_single_day_and_uses_replace_cascade() -> None:
     plan = build_daily_fetch_history_sources_to_marts_plan(
         daily_request(target_date="2026-06-30", dry_run=False),
         today=date(2026, 6, 30),
@@ -96,7 +96,7 @@ def test_daily_plan_maps_target_date_to_single_day_and_uses_append_latest() -> N
         STAGE_DBT_MARTS,
         STAGE_PORTFOLIO_LIVE_LIQUIDATION,
     }
-    assert furnace_modes_for_daily_steps(plan.steps) == {"append-latest"}
+    assert furnace_modes_for_daily_steps(plan.steps) == {"replace-cascade"}
 
     calculation_step = only_step_for_stage(plan, STAGE_FURNACE_CALCULATION)
     ops = cast(Mapping[str, Mapping[str, Mapping[str, object]]], calculation_step.run_config["ops"])
@@ -110,6 +110,52 @@ def test_daily_plan_maps_target_date_to_single_day_and_uses_append_latest() -> N
     )
     assert baostock_daily_step.partition.partition_range_start == "2026-06-30"
     assert baostock_daily_step.partition.partition_range_end == "2026-06-30"
+
+
+@pytest.mark.parametrize("target_scope", [ALL_SOURCE_TO_MARTS_SCOPE, BAOSTOCK_DAILY_KLINE_SCOPE])
+@pytest.mark.parametrize(
+    "execution_mode", [SOURCE_RAW_EXECUTION_MODE_FULL, EXECUTION_MODE_DOWNSTREAM_ONLY]
+)
+def test_daily_rerun_submits_replace_cascade_for_every_furnace_asset(
+    target_scope: str,
+    execution_mode: str,
+) -> None:
+    submitter = FakeSubmitter()
+    for run_number in range(2):
+        execute_daily_fetch_history_sources_to_marts_controller_request(
+            daily_request(
+                target_scope=target_scope,
+                target_date="2026-06-30",
+                execution_mode=execution_mode,
+                dry_run=False,
+            ),
+            today=date(2026, 7, 1),
+            controller_run_id=f"daily-rerun-{run_number}",
+            tag_writer=FakeRunTagWriter(),
+            log=FakeLog(),
+            submitter=submitter,
+        )
+
+    calculation_steps = [
+        step
+        for step in submitter.submitted_steps
+        if step.tags["daily.stage"] == STAGE_FURNACE_CALCULATION
+    ]
+    assert len(calculation_steps) == 2
+    for step in calculation_steps:
+        ops = cast(Mapping[str, Mapping[str, Mapping[str, object]]], step.run_config["ops"])
+        assert set(ops) == {
+            f"fleur_calculation__calc_stock_{indicator}_daily"
+            for indicator in ("kdj", "ma", "rsi", "boll", "macd", "price_pattern")
+        }
+        assert {
+            (
+                op_config["config"]["request_from"],
+                op_config["config"]["request_to"],
+                op_config["config"]["mode"],
+            )
+            for op_config in ops.values()
+        } == {("2026-06-30", "2026-06-30", "replace-cascade")}
 
 
 def test_daily_dry_run_keeps_furnace_dry_run_mode_and_does_not_submit() -> None:

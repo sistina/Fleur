@@ -44,7 +44,7 @@ Jiuyan 异动、行业列表、图片/OCR/OCR snapshot 后续独立设计 job；
 | `rearview/daily__portfolio_nav_liquidation` | portfolio live 日度 NAV 清算 asset；无分区、无用户日期范围 config，由 daily controller 作为 terminal step 提交，内部调用 Rearview settlement-target、single-day daily-runs、status 和 fact-count APIs |
 | `example__portfolio_live_job` | 策略搜索低位反转 example 手动回归入口；沿用 `rearview/example_0051_portfolio_live_run` asset 和 legacy 0051 ensure path，当前 fixture 为 `racingline_0051_low_reversal` / `v2`；默认解析该 example portfolio 的最新 settlement target，并只创建一个 latest date 的 full-window daily run，由 worker 一次性从建仓上下文清算到该日；可用 run config 指定较短 `end_date`；不挂 schedule，不进入 production daily schedule |
 
-Daily controller 只提交 Dagster asset materialization child runs，不直接调用 source service、dbt CLI、Furnace CLI、Rearview HTTP API 或 ClickHouse 写入逻辑。`dry_run=true` 时只输出 plan，但 plan 仍展示 portfolio live terminal step。非 dry-run 的 daily Furnace step 使用 `append-latest`；历史修复仍使用 `backfill__fetch_history_sources_to_marts_job` 的 `replace-cascade`。
+Daily controller 只提交 Dagster asset materialization child runs，不直接调用 source service、dbt CLI、Furnace CLI、Rearview HTTP API 或 ClickHouse 写入逻辑。`dry_run=true` 时只输出 plan，但 plan 仍展示 portfolio live terminal step。Daily Furnace step 直接复用 history planner 的配置：非 dry-run 使用 `replace-cascade`，dry-run 使用 `dry-run`。同日重跑、部分成功后的重跑和历史日期重跑均使用替换语义，避免 `append-latest` 因已有同日或更晚结果而失败。请求仍为 `target_date..target_date`，实际级联范围与执行成本见 [Furnace 写入模式](furnace.md#daily-重跑与写入模式)。
 
 ## Architecture Patterns
 

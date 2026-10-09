@@ -198,7 +198,7 @@ prod-config:
 
 prod-build:
 	$(require-env-file)
-	docker compose --env-file .env -f $(COMPOSE_PROD_FILE) build nginx rearview-server rearview-portfolio-worker dagster-webserver dagster-daemon db-migrate rearview-catalog-sync
+	docker compose --env-file .env -f $(COMPOSE_PROD_FILE) build nginx rearview-server rearview-portfolio-worker dagster-webserver dagster-daemon db-migrate rearview-catalog-sync --no-cache
 
 prod-init:
 	$(require-env-file)

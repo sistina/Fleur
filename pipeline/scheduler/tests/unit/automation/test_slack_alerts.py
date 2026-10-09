@@ -146,6 +146,7 @@ def test_slack_asset_failure_sensor_posts_message() -> None:
 
 
 def test_slack_asset_failure_sensor_only_monitors_daily_job() -> None:
+    assert isinstance(slack_asset_failure_sensor, dg.RunStatusSensorDefinition)
     assert slack_asset_failure_sensor.default_status == dg.DefaultSensorStatus.STOPPED
     assert slack_asset_failure_sensor._monitored_jobs == [
         daily__fetch_history_sources_to_marts_schedule_job

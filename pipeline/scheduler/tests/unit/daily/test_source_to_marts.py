@@ -374,7 +374,7 @@ def test_daily_schedule_is_stopped_and_emits_target_date_config(
             2026,
             7,
             1,
-            17,
+            18,
             45,
             tzinfo=ZoneInfo("Asia/Shanghai"),
         )
@@ -386,7 +386,7 @@ def test_daily_schedule_is_stopped_and_emits_target_date_config(
         dg.DefaultScheduleStatus.STOPPED
     )
     assert daily__fetch_history_sources_to_marts_schedule.cron_schedule == DAILY_SCHEDULE_CRON
-    assert DAILY_SCHEDULE_CRON == "45 17 * * *"
+    assert DAILY_SCHEDULE_CRON == "45 18 * * *"
     assert tick.run_requests is not None
     assert len(tick.run_requests) == 1
     request = tick.run_requests[0]
@@ -416,7 +416,7 @@ def test_daily_schedule_skips_non_trade_date(monkeypatch: pytest.MonkeyPatch) ->
             2026,
             7,
             5,
-            17,
+            18,
             45,
             tzinfo=ZoneInfo("Asia/Shanghai"),
         )
@@ -441,7 +441,7 @@ def test_daily_schedule_skips_when_trade_calendar_is_unavailable(
             2026,
             7,
             1,
-            17,
+            18,
             45,
             tzinfo=ZoneInfo("Asia/Shanghai"),
         )

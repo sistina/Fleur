@@ -18,7 +18,7 @@ from scheduler.defs.market.readers import S3TradeCalendarReader, TradeCalendarRe
 from scheduler.defs.market.trade_calendar import is_market_trade_date
 
 DAILY_SCHEDULE_NAME = "daily__fetch_history_sources_to_marts_schedule"
-DAILY_SCHEDULE_CRON = "45 17 * * *"
+DAILY_SCHEDULE_CRON = "45 18 * * *"
 DAILY_SCHEDULE_TIMEZONE = "Asia/Shanghai"
 DAILY_SCHEDULE_DRY_RUN = False
 DAILY_SCHEDULE_EXECUTION_MODE = "full"

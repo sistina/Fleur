@@ -120,7 +120,7 @@ uv run dg launch --target-path scheduler \
 - BaoStock 日 K 默认拒绝覆盖已存在的 `trade_date=*` 分区；修复已存在分区时必须显式传 `overwrite_existing_partitions=true`
 - 当前年 BaoStock range backfill 建议显式传 `cutoff_trade_date`；该日期不能晚于 `--partition-range` 的结束日
 - 当前年 BaoStock compacted 重建建议同步传 `cutoff_trade_date`，避免上海时钟已进入下一交易日时误要求尚未回填的 daily 分区
-- BaoStock TCP 默认 connect timeout 为 15s、request read/write timeout 为 20s、login timeout 为 15s、request attempts 为 4；可通过 `BAOSTOCK_CONNECT_TIMEOUT_SECONDS`、`BAOSTOCK_REQUEST_TIMEOUT_SECONDS`、`BAOSTOCK_LOGIN_TIMEOUT_SECONDS`、`BAOSTOCK_MAX_REQUEST_ATTEMPTS` 覆盖
+- BaoStock TCP 默认 connect timeout 为 15s、request read/write timeout 为 60s、login timeout 为 15s、request attempts 为 4；可通过 `BAOSTOCK_CONNECT_TIMEOUT_SECONDS`、`BAOSTOCK_REQUEST_TIMEOUT_SECONDS`、`BAOSTOCK_LOGIN_TIMEOUT_SECONDS`、`BAOSTOCK_MAX_REQUEST_ATTEMPTS` 覆盖
 - BaoStock 日 K 遇到持续网络超时会在累计网络失败达到阈值后停止调度剩余证券；run 最终失败且不会写出 daily partition，修复服务端或网络后重跑同一 partition selection
 - 如果 range backfill 在 S3 final 写入阶段失败，错误会列出 `attempted_partition_keys`、`written_partition_keys`、`failed_partition_keys`；记录旧对象 row count / ETag / size 后，用 `overwrite_existing_partitions=true` 修复失败窗口，再重新运行 compacted 和 raw sync
 - `clickhouse/raw/*` 资产依赖对应的 `source/*` 资产；补 ClickHouse 前先确认 S3/source 分区或 snapshot 已存在

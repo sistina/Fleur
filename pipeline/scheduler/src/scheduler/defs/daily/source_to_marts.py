@@ -20,8 +20,6 @@ from scheduler.defs.automation.source_raw_backfill import (
 )
 from scheduler.defs.automation.source_to_marts_backfill import (
     ALL_SOURCE_TO_MARTS_SCOPE,
-    FURNACE_MODE_DRY_RUN,
-    FURNACE_MODE_REPLACE_CASCADE,
     SOURCE_TO_MARTS_TARGET_SCOPES,
     STAGE_FURNACE_CALCULATION,
     SourceToMartsControllerRequest,
@@ -34,7 +32,6 @@ from scheduler.defs.rearview.assets import DAILY_PORTFOLIO_NAV_LIQUIDATION_ASSET
 DAILY_KIND = "fetch_history_sources_to_marts_schedule"
 DAILY_JOB_NAME = "daily__fetch_history_sources_to_marts_schedule_job"
 DAILY_CONTROLLER_OP_NAME = "daily__fetch_history_sources_to_marts_schedule_controller"
-FURNACE_MODE_APPEND_LATEST = "append-latest"
 STAGE_PORTFOLIO_LIVE_LIQUIDATION = "portfolio_live_liquidation"
 STEP_PORTFOLIO_LIVE_LIQUIDATION = "asset_materialization"
 PORTFOLIO_LIVE_LIQUIDATION_ASSET_KEY = DAILY_PORTFOLIO_NAV_LIQUIDATION_ASSET_KEY.to_user_string()
@@ -213,7 +210,6 @@ def build_daily_fetch_history_sources_to_marts_plan(
         _daily_step_from_source_to_marts_step(
             step,
             common_tags=common_tags,
-            dry_run=config.dry_run,
         )
         for step in source_plan.steps
     )
@@ -351,7 +347,6 @@ def _daily_step_from_source_to_marts_step(
     step: BackfillStep,
     *,
     common_tags: Mapping[str, str],
-    dry_run: bool,
 ) -> DailyStep:
     stage = _stage_for_source_to_marts_step(step)
     return DailyStep(
@@ -360,7 +355,8 @@ def _daily_step_from_source_to_marts_step(
         stage=stage,
         asset_keys=step.asset_keys,
         partition=step.partition,
-        run_config=_daily_run_config_for_step(step, stage=stage, dry_run=dry_run),
+        # Keep the planner's replace-cascade mode so daily reruns can replace existing results.
+        run_config=step.run_config,
         tags=_step_tags(
             source_tags=step.tags,
             common_tags=common_tags,
@@ -396,68 +392,6 @@ def _should_append_portfolio_live_liquidation_step(
         target_scope == ALL_SOURCE_TO_MARTS_SCOPE
         and execution_mode == SOURCE_RAW_EXECUTION_MODE_FULL
     )
-
-
-def _daily_run_config_for_step(
-    step: BackfillStep,
-    *,
-    stage: str,
-    dry_run: bool,
-) -> Mapping[str, object]:
-    if stage != STAGE_FURNACE_CALCULATION:
-        return step.run_config
-    return _daily_furnace_run_config(step.run_config, dry_run=dry_run)
-
-
-def _daily_furnace_run_config(
-    run_config: Mapping[str, object],
-    *,
-    dry_run: bool,
-) -> Mapping[str, object]:
-    if "ops" not in run_config:
-        msg = "Furnace calculation step must include op run config"
-        raise ValueError(msg)
-    ops = run_config["ops"]
-    if not isinstance(ops, Mapping):
-        msg = f"Expected Furnace run_config ops mapping, got {type(ops)}"
-        raise TypeError(msg)
-
-    expected_mode = FURNACE_MODE_DRY_RUN if dry_run else FURNACE_MODE_REPLACE_CASCADE
-    target_mode = FURNACE_MODE_DRY_RUN if dry_run else FURNACE_MODE_APPEND_LATEST
-    converted_ops: dict[str, object] = {}
-    for op_name, op_config in ops.items():
-        if not isinstance(op_name, str):
-            msg = f"Expected Furnace op name string, got {type(op_name)}"
-            raise TypeError(msg)
-        if not isinstance(op_config, Mapping):
-            msg = f"Expected Furnace op config mapping for {op_name}, got {type(op_config)}"
-            raise TypeError(msg)
-        if "config" not in op_config:
-            msg = f"Furnace op config is missing config block: {op_name}"
-            raise ValueError(msg)
-        config = op_config["config"]
-        if not isinstance(config, Mapping):
-            msg = f"Expected Furnace config mapping for {op_name}, got {type(config)}"
-            raise TypeError(msg)
-        if "mode" not in config:
-            msg = f"Furnace config is missing mode: {op_name}"
-            raise ValueError(msg)
-        if config["mode"] != expected_mode:
-            msg = (
-                "Unexpected Furnace mode while converting daily plan: "
-                f"op={op_name!r} expected={expected_mode!r} actual={config['mode']!r}"
-            )
-            raise ValueError(msg)
-
-        converted_config = dict(config)
-        converted_config["mode"] = target_mode
-        converted_op_config = dict(op_config)
-        converted_op_config["config"] = converted_config
-        converted_ops[op_name] = converted_op_config
-
-    converted_run_config = dict(run_config)
-    converted_run_config["ops"] = converted_ops
-    return converted_run_config
 
 
 def _stage_for_source_to_marts_step(step: BackfillStep) -> str:

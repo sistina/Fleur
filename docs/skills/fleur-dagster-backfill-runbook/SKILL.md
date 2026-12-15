@@ -174,7 +174,7 @@ Daily 规则：
 - `target_date` 必填；daily wrapper 将它映射为 history source-to-marts 的 `start_date=end_date=target_date`。
 - `snapshot_reference_data` 仍要求传 `target_date`，但底层 snapshot source/raw plan 忽略日期窗口。
 - `dry_run: true` 只输出 expanded daily plan，不提交 child materialization runs。
-- 非 dry-run daily Furnace step 使用 `append-latest`；历史修复仍走 `backfill__fetch_history_sources_to_marts_job` 的 `replace-cascade`。
+- 非 dry-run daily Furnace step 复用 history planner 的 `replace-cascade`，允许同日及历史日期重跑；级联范围、执行成本和旧 child run 恢复方式见 [Furnace 写入模式](../../architecture/furnace.md#daily-重跑与写入模式)。
 - `daily__fetch_history_sources_to_marts_schedule` 是唯一 daily source-to-marts ScheduleDefinition，默认 stopped；当前 schedule config 为 `dry_run: false`，启用后提交真实 daily runs。
 - 当前 dry-run 验证记录：`docs/jobs/reports/2026-07-01-daily-fetch-history-sources-to-marts-schedule-job-dry-run.md`。
 - Jiuyan 全系列和 portfolio backtest analytics 不进入 daily source-to-marts plan；portfolio live 仅作为 `all_source_to_marts + full` 的 terminal step 提交。

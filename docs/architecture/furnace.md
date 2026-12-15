@@ -53,6 +53,14 @@ make rust-doc
 make rust-doc-serve
 ```
 
+## Daily 重跑与写入模式
+
+Daily controller 对全部六个指标保留 history planner 的 `replace-cascade` 配置。`append-latest` 仅适用于所选证券在 `request_from` 及之后没有任何结果的追加；发现已有结果时，CLI 返回非零退出码。错误中的行数是冲突范围内的已有行数，不等于重复键数量。
+
+`replace-cascade` 从请求起始日重算，并将结束日扩展到输入表的最新日期（至少为请求结束日）。它把替换范围外的同年度结果保留到 staging，插入重算结果，校验无重复键后逐年替换分区。RSI 等递推指标读取完整历史恢复计算状态，因此成本高于 `append-latest`，且历史日期重跑可能更新后续日期。该模式支持顺序重跑，不提供多个写入任务之间的隔离；同一输出表的 daily 与回填应串行执行。
+
+生产遇到 `append-latest found ... existing same-or-later result rows` 时，保留失败 run 的日期和证券范围，使用 `replace-cascade` 重新物化受影响的 Furnace assets，成功后继续 downstream。旧 child run 中保存的 `mode: append-latest` 不会随代码发布改变；应编辑 run config 后重新启动，或用修复后的 daily controller 生成新的 child runs。操作入口见 [回填手册](../skills/fleur-dagster-backfill-runbook/SKILL.md#daily-source-to-marts-入口)。
+
 ## 质量门禁
 
 ```bash
